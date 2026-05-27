@@ -53,6 +53,11 @@ public class UserController {
             String avatarUrl = cloudinaryService.uploadImage(imageFile);
             currentUser.setAvatarUrl(avatarUrl);
             userService.saveUser(currentUser);
+            
+            // Broadcast avatar update
+            notificationService.sendGlobalUpdate("/topic/users/avatar", 
+                Map.of("userId", currentUser.getId(), "avatarUrl", avatarUrl));
+                
             return ResponseEntity.ok(userMapper.toUserResponseDTO(currentUser));
 
         } catch (Exception e) {

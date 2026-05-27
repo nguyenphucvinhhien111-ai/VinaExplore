@@ -49,7 +49,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             userRepository.save(newUser);
         } else {
             User existingUser = userOptional.get();
-            if (picture != null && !picture.equals(existingUser.getAvatarUrl())) {
+            if (picture != null && (existingUser.getAvatarUrl() == null || existingUser.getAvatarUrl().isEmpty())) {
                 existingUser.setAvatarUrl(picture);
                 userRepository.save(existingUser);
             }

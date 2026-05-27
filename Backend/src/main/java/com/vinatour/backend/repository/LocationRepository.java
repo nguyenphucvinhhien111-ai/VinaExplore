@@ -25,7 +25,7 @@ public interface LocationRepository extends JpaRepository<Location, Integer> {
         @Query("SELECT DISTINCT l FROM Location l JOIN l.tags t WHERE t.name IN :tagNames and l.status = 'APPROVED'")
         List<Location> findByTagNames(@Param("tagNames") List<String> tagNames);
 
-        @Query(value = "SELECT * FROM locations l WHERE " +
+        @Query(value = "SELECT * FROM locations l WHERE l.status = 'APPROVED' AND " +
                         "(6371 * acos(cos(radians(:userLat)) * cos(radians(l.latitude)) * " +
                         "cos(radians(l.longitude) - radians(:userLng)) + " +
                         "sin(radians(:userLat)) * sin(radians(l.latitude)))) <= :radiusInKm " +

@@ -6,6 +6,7 @@ import com.vinatour.backend.security.OAuth2AuthenticationSuccessHandler;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value; // Thêm dòng này để đọc cấu hình
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -31,6 +32,8 @@ public class SecurityConfig {
         private final JwtAuthenticationFilter jwtAuthFilter;
         private final CustomOAuth2UserService customOAuth2UserService;
         private final OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
+        @Value("${app.frontend.url}")
+        private String frontendUrl;
 
         @Bean
         public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
@@ -43,7 +46,8 @@ public class SecurityConfig {
 
                 configuration.setAllowedOrigins(Arrays.asList(
                                 "http://localhost:3000",
-                                "http://localhost:5173"));
+                                "http://localhost:5173",
+                                frontendUrl));
 
                 configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
                 configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept"));
