@@ -6,6 +6,7 @@ import { locationApi } from "@/api/locationApi";
 import type { User, Location } from "@/types/database";
 import LocationGridCard from "@/components/location/LocationGridCard";
 import LocationDetailModal from "@/components/location/LocationDetailModal";
+import FollowListModal from "@/components/user/FollowListModal";
 import useAuthStore from "@/store/useAuthStore";
 import { toast } from "react-toastify";
 
@@ -29,6 +30,11 @@ const OtherUserProfile: React.FC = () => {
   const [followersCount, setFollowersCount] = useState<number>(0);
   const [followingCount, setFollowingCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  // Follow Modal states
+  const [isFollowModalOpen, setIsFollowModalOpen] = useState(false);
+  const [followModalTitle, setFollowModalTitle] = useState("");
+  const [followModalUsers, setFollowModalUsers] = useState<User[]>([]);
 
   const [isFollowing, setIsFollowing] = useState<boolean>(false);
   const [isFollowLoading, setIsFollowLoading] = useState<boolean>(false);
@@ -54,9 +60,18 @@ const OtherUserProfile: React.FC = () => {
       }
     };
 
+    const handleAvatarUpdate = (e: any) => {
+      const data = e.detail;
+      if (Number(userId) === data.userId) {
+        setTargetUser((prev) => prev ? { ...prev, avatarUrl: data.avatarUrl } : prev);
+      }
+    };
+
     window.addEventListener("REFRESH_USER_STATS", handleStatsUpdate);
+    window.addEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     return () => {
       window.removeEventListener("REFRESH_USER_STATS", handleStatsUpdate);
+      window.removeEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     };
   }, [userId]);
 
@@ -77,11 +92,10 @@ const OtherUserProfile: React.FC = () => {
         if (user) {
           setTargetUser(user);
 
-          const [followers, following, myLocations, checkinHistory] = await Promise.all([
+          const [followers, following, myLocations] = await Promise.all([
             userApi.getFollowers(user.id).catch(() => []),
             userApi.getFollowing(user.id).catch(() => []),
             locationApi.getByUserId(user.id).catch(() => []),
-            interactApi.getCheckinHistory().catch(() => []),
           ]);
 
           setFollowersCount(followers.length);
@@ -140,6 +154,30 @@ const OtherUserProfile: React.FC = () => {
     setIsModalOpen(true);
   };
 
+  const handleFollowersClick = async () => {
+    if (!userId) return;
+    try {
+      const followers = await interactApi.getFollowers(Number(userId));
+      setFollowModalUsers(followers);
+      setFollowModalTitle("Người theo dõi");
+      setIsFollowModalOpen(true);
+    } catch (error) {
+      console.error("Lỗi lấy danh sách người theo dõi", error);
+    }
+  };
+
+  const handleFollowingClick = async () => {
+    if (!userId) return;
+    try {
+      const following = await interactApi.getFollowing(Number(userId));
+      setFollowModalUsers(following);
+      setFollowModalTitle("Đang theo dõi");
+      setIsFollowModalOpen(true);
+    } catch (error) {
+      console.error("Lỗi lấy danh sách đang theo dõi", error);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-background text-primary">
@@ -195,7 +233,7 @@ const OtherUserProfile: React.FC = () => {
 
             <div className="flex-1 min-w-0 text-center md:text-left w-full">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-                <h3 className="font-headline-md text-3xl font-bold text-on-surface">
+                <h3 className="font-headline-md text-2xl sm:text-3xl font-bold text-on-surface break-words">
                   {displayName}
                 </h3>
 
@@ -232,7 +270,7 @@ const OtherUserProfile: React.FC = () => {
                     Check-ins
                   </span>
                 </div>
-                <div className="text-center md:text-left">
+                <div className="text-center md:text-left cursor-pointer hover:opacity-80 transition-opacity" onClick={handleFollowersClick}>
                   <span className="block font-bold text-xl md:text-2xl text-tertiary">
                     {formatNumber(followersCount)}
                   </span>
@@ -240,7 +278,7 @@ const OtherUserProfile: React.FC = () => {
                     Followers
                   </span>
                 </div>
-                <div className="text-center md:text-left">
+                <div className="text-center md:text-left cursor-pointer hover:opacity-80 transition-opacity" onClick={handleFollowingClick}>
                   <span className="block font-bold text-xl md:text-2xl text-on-surface">
                     {formatNumber(followingCount)}
                   </span>
@@ -320,6 +358,13 @@ const OtherUserProfile: React.FC = () => {
           currentUserId={currentLoggedInUser?.id}
         />
       )}
+
+      <FollowListModal
+        isOpen={isFollowModalOpen}
+        onClose={() => setIsFollowModalOpen(false)}
+        title={followModalTitle}
+        users={followModalUsers}
+      />
     </>
   );
 };

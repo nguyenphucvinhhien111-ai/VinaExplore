@@ -76,11 +76,29 @@ export default function UserFeed() {
       );
     };
 
+    const handleAvatarUpdate = (e: any) => {
+      const data = e.detail;
+      setLocations((prev) =>
+        prev.map((loc) => {
+          if (loc.creatorId === data.userId || loc.author?.id === data.userId) {
+            return {
+              ...loc,
+              creatorAvatarUrl: data.avatarUrl,
+              author: loc.author ? { ...loc.author, avatarUrl: data.avatarUrl } : loc.author,
+            };
+          }
+          return loc;
+        })
+      );
+    };
+
     window.addEventListener("NEW_LOCATION_PUBLISHED", handleNewLocation);
     window.addEventListener("LOCATION_STATS_UPDATE", handleStatsUpdate);
+    window.addEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     return () => {
       window.removeEventListener("NEW_LOCATION_PUBLISHED", handleNewLocation);
       window.removeEventListener("LOCATION_STATS_UPDATE", handleStatsUpdate);
+      window.removeEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     };
   }, []);
 
@@ -109,7 +127,7 @@ export default function UserFeed() {
       <div className="flex-1 w-full max-w-4xl h-full overflow-y-auto pb-10 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <div className="pt-0">
           {isLoading ? (
-            <div className="flex flex-col justify-center items-start min-h-[300px] gap-4">
+            <div className="flex flex-col justify-center items-center min-h-[300px] gap-4">
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
               <p className="text-on-surface-variant font-body text-sm animate-pulse">
                 Đang tải bảng tin...

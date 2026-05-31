@@ -1,10 +1,15 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { toast } from "react-toastify";
+import Cropper from "react-easy-crop";
+import getCroppedImg from "@/utils/cropImage";
 import { userApi } from "@/api/userApi";
 import { interactApi } from "@/api/interactApi";
 import { locationApi } from "@/api/locationApi";
 import type { User, Location } from "@/types/database";
 import LocationGridCard from "@/components/location/LocationGridCard";
 import LocationDetailModal from "@/components/location/LocationDetailModal";
+import FollowListModal from "@/components/user/FollowListModal";
 import { authApi } from "@/api/authApi";
 
 const formatNumber = (num: number): string => {
@@ -28,9 +33,34 @@ const UserProfile: React.FC = () => {
   const [followingCount, setFollowingCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  // Follow Modal states
+  const [isFollowModalOpen, setIsFollowModalOpen] = useState(false);
+  const [followModalTitle, setFollowModalTitle] = useState("");
+  const [followModalUsers, setFollowModalUsers] = useState<User[]>([]);
+
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState("");
   const [isUpdatingName, setIsUpdatingName] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+
+  // Cropping states
+  const [isCropModalOpen, setIsCropModalOpen] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const passwordError = newPassword && confirmPassword && newPassword !== confirmPassword ? "Mật khẩu xác nhận không khớp!" : "";
+  const lengthError = newPassword && newPassword.length < 6 ? "Mật khẩu mới phải có ít nhất 6 ký tự!" : "";
+  const isPasswordValid = oldPassword && newPassword.length >= 6 && newPassword === confirmPassword;
 
   const [selectedLocation, setSelectedLocation] = useState<Location | null>(
     null,
@@ -41,16 +71,25 @@ const UserProfile: React.FC = () => {
     const handleStatsUpdate = (e: any) => {
       const data = e.detail;
       // Nếu là sự kiện refresh stats của chính mình
-      if (data?.action === "REFRESH_FOLLOWERS" && data?.userId === currentUser?.id) {
+      if (currentUser && data?.action === "REFRESH_FOLLOWERS" && data?.userId === currentUser.id) {
         userApi.getFollowers(currentUser.id).then((followers) => {
           setFollowersCount(followers.length);
         }).catch(console.error);
       }
     };
 
+    const handleAvatarUpdate = (e: any) => {
+      const data = e.detail;
+      if (currentUser?.id === data.userId) {
+        setCurrentUser((prev) => prev ? { ...prev, avatarUrl: data.avatarUrl } : prev);
+      }
+    };
+
     window.addEventListener("REFRESH_USER_STATS", handleStatsUpdate);
+    window.addEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     return () => {
       window.removeEventListener("REFRESH_USER_STATS", handleStatsUpdate);
+      window.removeEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     };
   }, [currentUser?.id]);
 
@@ -130,9 +169,100 @@ const UserProfile: React.FC = () => {
     }
   };
 
+  const handleAvatarClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      setImageToCrop(reader.result?.toString() || null);
+      setIsCropModalOpen(true);
+    });
+    reader.readAsDataURL(file);
+
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const onCropComplete = (_croppedArea: any, croppedAreaPixels: any) => {
+    setCroppedAreaPixels(croppedAreaPixels);
+  };
+
+  const handleCropSave = async () => {
+    if (!imageToCrop || !croppedAreaPixels) return;
+
+    try {
+      setIsUploadingAvatar(true);
+      setIsCropModalOpen(false); 
+      const croppedImage = await getCroppedImg(imageToCrop, croppedAreaPixels);
+      
+      if (!croppedImage) throw new Error("Không thể xử lý ảnh");
+
+      const updatedUser = await userApi.updateAvatar(croppedImage);
+      setCurrentUser(updatedUser as any); 
+      toast.success("Cập nhật ảnh đại diện thành công!");
+    } catch (error: any) {
+      console.error("Lỗi khi cập nhật ảnh đại diện:", error);
+      toast.error(error.response?.data || "Cập nhật ảnh đại diện thất bại!");
+    } finally {
+      setIsUploadingAvatar(false);
+      setImageToCrop(null);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error("Mật khẩu mới không khớp!");
+      return;
+    }
+    
+    try {
+      setIsChangingPassword(true);
+      await authApi.changePassword({ oldPassword, newPassword });
+      toast.success("Đổi mật khẩu thành công!");
+      setIsPasswordModalOpen(false);
+      setOldPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error: any) {
+      console.error("Lỗi đổi mật khẩu:", error);
+      toast.error(error.response?.data || "Lỗi khi đổi mật khẩu");
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
   const handleViewDetail = (location: Location) => {
     setSelectedLocation(location);
     setIsModalOpen(true);
+  };
+
+  const handleFollowersClick = async () => {
+    if (!currentUser) return;
+    try {
+      const followers = await interactApi.getFollowers(currentUser.id);
+      setFollowModalUsers(followers);
+      setFollowModalTitle("Người theo dõi");
+      setIsFollowModalOpen(true);
+    } catch (error) {
+      console.error("Lỗi lấy danh sách người theo dõi", error);
+    }
+  };
+
+  const handleFollowingClick = async () => {
+    if (!currentUser) return;
+    try {
+      const following = await interactApi.getFollowing(currentUser.id);
+      setFollowModalUsers(following);
+      setFollowModalTitle("Đang theo dõi");
+      setIsFollowModalOpen(true);
+    } catch (error) {
+      console.error("Lỗi lấy danh sách đang theo dõi", error);
+    }
   };
 
   if (isLoading) {
@@ -165,20 +295,37 @@ const UserProfile: React.FC = () => {
         <section className="w-full max-w-5xl mx-auto px-4 sm:px-6 md:px-8 py-6 md:py-10">
           <div className="flex flex-col items-center md:flex-row md:items-center gap-6 md:gap-10 w-full">
             {/* Avatar */}
-            <div className="relative group shrink-0 flex justify-center">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 md:w-40 md:h-40 rounded-full border-4 border-white shadow-xl overflow-hidden bg-surface-variant">
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="w-full h-full object-cover"
+              <div className="relative group shrink-0 flex justify-center">
+                <div className="w-28 h-28 sm:w-32 sm:h-32 md:w-40 md:h-40 rounded-full border-4 border-white shadow-xl overflow-hidden bg-surface-variant relative">
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                  {isUploadingAvatar && (
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <span className="material-symbols-outlined animate-spin text-white text-3xl">
+                        progress_activity
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleAvatarChange}
+                  accept="image/*"
+                  className="hidden"
                 />
+                <button 
+                  onClick={handleAvatarClick}
+                  disabled={isUploadingAvatar}
+                  className="absolute bottom-0 right-0 md:bottom-1 md:right-1 bg-primary text-white p-1.5 md:p-2 rounded-full shadow-lg hover:scale-105 transition-transform flex items-center justify-center disabled:opacity-50">
+                  <span className="material-symbols-outlined text-[18px]">
+                    add_a_photo
+                  </span>
+                </button>
               </div>
-              <button className="absolute bottom-0 right-0 md:bottom-1 md:right-1 bg-primary text-white p-1.5 md:p-2 rounded-full shadow-lg hover:scale-105 transition-transform flex items-center justify-center">
-                <span className="material-symbols-outlined text-[18px]">
-                  add_a_photo
-                </span>
-              </button>
-            </div>
 
             {/* Stats */}
             <div className="flex-1 min-w-0 text-center md:text-left">
@@ -215,8 +362,8 @@ const UserProfile: React.FC = () => {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 justify-center md:justify-start w-full">
-                    <h3 className="font-headline-md text-3xl md:text-3xl font-bold text-on-surface text-center md:text-left">
+                  <div className="flex items-center gap-2 justify-center md:justify-start w-full flex-wrap">
+                    <h3 className="font-headline-md text-2xl sm:text-3xl font-bold text-on-surface text-center md:text-left break-words max-w-[calc(100%-48px)]">
                       {displayName}
                     </h3>
                     <button
@@ -224,7 +371,7 @@ const UserProfile: React.FC = () => {
                         setEditNameValue(displayName); 
                         setIsEditingName(true); 
                       }}
-                      className="p-2 rounded-full text-on-surface-variant hover:bg-surface-container-highest hover:text-primary transition-colors flex items-center justify-center"
+                      className="p-2 rounded-full text-on-surface-variant hover:bg-surface-container-highest hover:text-primary transition-colors flex items-center justify-center shrink-0"
                       title="Chỉnh sửa tên"
                     >
                       <span className="material-symbols-outlined text-[20px]">
@@ -244,7 +391,7 @@ const UserProfile: React.FC = () => {
                     Check-ins
                   </span>
                 </div>
-                <div className="text-center md:text-left">
+                <div className="text-center md:text-left cursor-pointer hover:opacity-80 transition-opacity" onClick={handleFollowersClick}>
                   <span className="block font-bold text-xl md:text-2xl text-tertiary">
                     {formatNumber(followersCount)}
                   </span>
@@ -252,7 +399,7 @@ const UserProfile: React.FC = () => {
                     Followers
                   </span>
                 </div>
-                <div className="text-center md:text-left">
+                <div className="text-center md:text-left cursor-pointer hover:opacity-80 transition-opacity" onClick={handleFollowingClick}>
                   <span className="block font-bold text-xl md:text-2xl text-on-surface">
                     {formatNumber(followingCount)}
                   </span>
@@ -262,12 +409,19 @@ const UserProfile: React.FC = () => {
                 </div>
               </div>
 
-              <div className="w-full max-w-2xl mx-auto md:mx-0 mt-4">
+              <div className="w-full max-w-2xl mx-auto md:mx-0 mt-4 flex items-center justify-center md:justify-start gap-4">
                 <p className="font-bold text-on-surface mb-1">
                   {currentUser.role === "ROLE_ADMIN"
                     ? "🛡️ Quản trị viên"
                     : "✨ Thành viên VinaExplore"}
                 </p>
+                <button
+                  onClick={() => setIsPasswordModalOpen(true)}
+                  className="px-3 py-1 text-sm bg-surface-variant text-on-surface-variant rounded-md hover:bg-outline-variant transition-colors flex items-center gap-1 mb-1"
+                >
+                  <span className="material-symbols-outlined text-[16px]">lock</span>
+                  Đổi mật khẩu
+                </button>
               </div>
             </div>
           </div>
@@ -439,6 +593,128 @@ const UserProfile: React.FC = () => {
           onClose={() => setIsModalOpen(false)}
           location={selectedLocation}
         />
+      )}
+
+      <FollowListModal
+        isOpen={isFollowModalOpen}
+        onClose={() => setIsFollowModalOpen(false)}
+        title={followModalTitle}
+        users={followModalUsers}
+      />
+
+      {isPasswordModalOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-surface rounded-xl p-6 w-full max-w-md min-w-[320px] shadow-2xl border border-outline-variant/30">
+            <h3 className="text-xl font-bold text-on-surface mb-4">Đổi mật khẩu</h3>
+            <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
+              <div>
+                <label className="block text-sm font-medium text-on-surface-variant mb-1">Mật khẩu hiện tại</label>
+                <input
+                  type="password"
+                  required
+                  value={oldPassword}
+                  onChange={(e) => setOldPassword(e.target.value)}
+                  className="w-full px-4 py-2 rounded-lg bg-surface-container border border-outline focus:outline-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-on-surface-variant mb-1">Mật khẩu mới</label>
+                <input
+                  type="password"
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className={`w-full px-4 py-2 rounded-lg bg-surface-container border focus:outline-primary ${lengthError ? 'border-error focus:border-error' : 'border-outline'}`}
+                />
+                {lengthError && <p className="text-error text-xs mt-1">{lengthError}</p>}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-on-surface-variant mb-1">Xác nhận mật khẩu mới</label>
+                <input
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className={`w-full px-4 py-2 rounded-lg bg-surface-container border focus:outline-primary ${passwordError ? 'border-error focus:border-error' : 'border-outline'}`}
+                />
+                {passwordError && <p className="text-error text-xs mt-1">{passwordError}</p>}
+              </div>
+              <div className="flex justify-end gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPasswordModalOpen(false)}
+                  className="px-4 py-2 rounded-lg bg-surface-variant text-on-surface-variant hover:bg-outline-variant transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isChangingPassword || !isPasswordValid}
+                  className="px-4 py-2 rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                >
+                  {isChangingPassword && <span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>}
+                  Xác nhận
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {isCropModalOpen && imageToCrop && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="bg-surface rounded-xl p-4 md:p-6 w-[95vw] md:w-full max-w-lg min-w-[320px] md:min-w-[400px] shadow-2xl flex flex-col gap-4 border border-outline-variant/30">
+            <h3 className="text-xl font-bold text-on-surface">Căn chỉnh ảnh đại diện</h3>
+            <div className="relative w-full h-[60vh] max-h-[400px] bg-black/10 rounded-lg overflow-hidden">
+              <Cropper
+                image={imageToCrop}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                onCropChange={setCrop}
+                onCropComplete={onCropComplete}
+                onZoomChange={setZoom}
+                cropShape="round"
+                showGrid={false}
+              />
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="material-symbols-outlined text-on-surface-variant">remove</span>
+              <input
+                type="range"
+                value={zoom}
+                min={1}
+                max={3}
+                step={0.1}
+                aria-labelledby="Zoom"
+                onChange={(e) => setZoom(Number(e.target.value))}
+                className="w-full accent-primary"
+              />
+              <span className="material-symbols-outlined text-on-surface-variant">add</span>
+            </div>
+            <div className="flex justify-end gap-2 mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCropModalOpen(false);
+                  setImageToCrop(null);
+                }}
+                className="px-4 py-2 rounded-lg bg-surface-variant text-on-surface-variant hover:bg-outline-variant transition-colors"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleCropSave}
+                className="px-4 py-2 rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors"
+              >
+                Lưu
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </>
   );

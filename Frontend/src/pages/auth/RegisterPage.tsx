@@ -29,7 +29,7 @@ export default function RegisterPage() {
       await authApi.sendRegisterOtp({ email });
 
       toast.success("Mã OTP đã được gửi đến email của bạn!");
-      setIsOtpModalOpen(true); 
+      setIsOtpModalOpen(true);
     } catch (error: any) {
       toast.error(
         error.response?.data?.message || "Có lỗi xảy ra khi gửi mã OTP!",
@@ -52,7 +52,7 @@ export default function RegisterPage() {
 
       toast.success("Đăng ký thành công! Đăng nhập đi quẩy thôi 🎉");
       setIsOtpModalOpen(false);
-      navigate("/login"); 
+      navigate("/login");
     } catch (error: any) {
       toast.error(
         error.response?.data?.message || "Mã OTP không hợp lệ hoặc đã hết hạn!",
@@ -94,24 +94,16 @@ export default function RegisterPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center justify-center p-6 sm:p-12 bg-background relative z-10 w-full">
+        <div className="flex items-start justify-center pt-16 pb-12 sm:pt-20 px-6 sm:px-12 bg-background relative z-10 w-full overflow-y-auto">
           <div className="w-full max-w-md min-w-[320px] sm:min-w-[400px] shrink-0 flex flex-col gap-6 mx-auto">
-            <div className="flex flex-col gap-2 text-center lg:text-left block w-full">
-              <h1 className="text-3xl font-headline font-bold text-on-background whitespace-nowrap">
-                Bắt đầu hành trình
-              </h1>
-              <p className="text-on-surface-variant font-body text-sm">
-                Tạo tài khoản để cùng nhau khám phá những địa điểm tuyệt vời tại
-                Việt Nam.
-              </p>
-            </div>
-
             <div className="flex gap-3 w-full block">
               <button
                 type="button"
                 onClick={() => {
-                  window.location.href =
-                    "http://localhost:8080/oauth2/authorization/google";
+                  const apiUrl =
+                    import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+                  const baseUrl = apiUrl.replace(/\/api$/, "");
+                  window.location.href = `${baseUrl}/oauth2/authorization/google`;
                 }}
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-surface border border-outline-variant/30 hover:bg-surface-variant transition-colors text-on-surface font-body text-sm font-medium cursor-pointer"
               >

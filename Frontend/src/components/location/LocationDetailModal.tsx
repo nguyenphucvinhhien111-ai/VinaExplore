@@ -53,9 +53,6 @@ export default function LocationDetailModal({
     isOpen: false,
     reviewId: null,
   });
-
-  const [isDetailUpdated, setIsDetailUpdated] = useState(false); // Helper state to trigger re-renders if needed
-
   const storeUserId = useAuthStore((state) => state.user?.id);
   const activeUserId = currentUserId || storeUserId;
 
@@ -92,13 +89,27 @@ export default function LocationDetailModal({
       }
     };
 
+    const handleAvatarUpdate = (e: any) => {
+      const data = e.detail;
+      setReviews((prev) => 
+        prev.map((r) => {
+          if (r.creatorId === data.userId) {
+            return { ...r, creatorAvatar: data.avatarUrl };
+          }
+          return r;
+        })
+      );
+    };
+
     window.addEventListener("LOCATION_STATS_UPDATE", handleStatsUpdate);
     window.addEventListener("NEW_REVIEW_PUBLISHED", handleNewReview);
     window.addEventListener("NEW_LOCATION_PUBLISHED", handleLocationUpdate);
+    window.addEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     return () => {
       window.removeEventListener("LOCATION_STATS_UPDATE", handleStatsUpdate);
       window.removeEventListener("NEW_REVIEW_PUBLISHED", handleNewReview);
       window.removeEventListener("NEW_LOCATION_PUBLISHED", handleLocationUpdate);
+      window.removeEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     };
   }, [location?.id]);
 
@@ -339,7 +350,7 @@ export default function LocationDetailModal({
                 ) : reviews.length > 0 ? (
                   reviews.map((review) => (
                     <div key={review.id} className="bg-surface-container-low p-5 rounded-2xl border border-outline-variant/20">
-                      <div className="flex items-start justify-between">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-2 mb-3 sm:mb-0">
                         <div className="flex items-center gap-3">
                           <img src={review.creatorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(review.creatorFullName || review.creatorUsername)}`} className="w-10 h-10 rounded-full object-cover" alt="avatar" />
                           <div>

@@ -79,14 +79,14 @@ export default function NotificationBell() {
       >
         <Bell size={20} />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 w-4 h-4 bg-error text-[10px] text-white flex items-center justify-center rounded-full border-2 border-surface font-bold">
+          <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-[10px] text-white flex items-center justify-center rounded-full border-2 border-surface font-bold">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-surface border border-outline-variant/30 rounded-xl shadow-xl z-50 overflow-hidden flex flex-col max-h-[80vh]">
+        <div className="fixed top-[70px] left-4 right-4 sm:absolute sm:top-auto sm:right-0 sm:left-auto mt-2 sm:w-96 bg-surface border border-outline-variant/30 rounded-xl shadow-xl z-50 overflow-hidden flex flex-col max-h-[80vh]">
           <div className="p-4 border-b border-outline-variant/20 flex justify-between items-center bg-surface-container-low">
             <h3 className="font-bold text-on-surface">Thông báo</h3>
             {unreadCount > 0 && (

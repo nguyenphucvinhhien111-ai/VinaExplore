@@ -79,11 +79,29 @@ export default function PublicDashboard() {
       );
     };
 
+    const handleAvatarUpdate = (e: any) => {
+      const data = e.detail;
+      setLocations((prev) =>
+        prev.map((loc) => {
+          if (loc.creatorId === data.userId || loc.author?.id === data.userId) {
+            return {
+              ...loc,
+              creatorAvatarUrl: data.avatarUrl,
+              author: loc.author ? { ...loc.author, avatarUrl: data.avatarUrl } : loc.author,
+            };
+          }
+          return loc;
+        })
+      );
+    };
+
     window.addEventListener("NEW_LOCATION_PUBLISHED", handleNewLocation);
     window.addEventListener("LOCATION_STATS_UPDATE", handleStatsUpdate);
+    window.addEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     return () => {
       window.removeEventListener("NEW_LOCATION_PUBLISHED", handleNewLocation);
       window.removeEventListener("LOCATION_STATS_UPDATE", handleStatsUpdate);
+      window.removeEventListener("USER_AVATAR_UPDATED", handleAvatarUpdate);
     };
   }, []);
 
